@@ -1,0 +1,55 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      args:
+        # If pulls from docker.io time out, set in a root .env file, e.g.:
+        # DOCKER_NODE_IMAGE=mirror.gcr.io/library/node:20
+        NODE_IMAGE: ${DOCKER_NODE_IMAGE:-node:20}
+    container_name: talentbridge_backend
+    ports:
+      - "5000:5000"
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env
+    environment:
+      PORT: 5000
+      DB_HOST: db
+      DB_USER: root
+      DB_PASSWORD: 62001
+      DB_NAME: talent_bridge
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NODE_IMAGE: ${DOCKER_NODE_IMAGE:-node:20}
+    container_name: talentbridge_frontend
+    ports:
+      - "5173:5173"
+    restart: always
+    command: npm run dev -- --host 0.0.0.0 --port 5173
+    depends_on:
+      - backend
+
+  db:
+    image: mysql:8
+    container_name: talentbridge_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: 62001
+      MYSQL_DATABASE: talent_bridge
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+volumes:
+  mysql_data:
